@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
 """
-content-decay — find pages bleeding search traffic, and fix them by enriching.
+content-decay: find pages losing Google Search clicks.
 
-Feed it a Google Search Console **compare export** (Performance → set a
-Compare date range → Pages tab → Export CSV) and it flags every page whose
-clicks/impressions are decaying, ranks them by lost traffic, and — unlike
-every "content pruning" tool — recommends how to ENRICH each page.
-Deleting and noindexing content you already earned rankings with is how you
-teach Google your site is shrinking. Decay is a signal to invest, not cut.
+Feed it a Search Console compare export (Performance, set a Compare date range,
+Pages tab, Export CSV). It flags pages whose clicks fell more than 10%, sorts
+them by clicks lost and suggests what to update on each.
 
-Also accepts two single-period exports via --current/--previous.
+It also takes two single-period exports with --current and --previous.
 
-Zero dependencies. Standard library only.
+Standard library only.
 
 Usage:
     python3 content_decay.py gsc-compare-pages.csv
     python3 content_decay.py gsc-compare-pages.csv --min-clicks 10 --json
     python3 content_decay.py --current now.csv --previous before.csv
 
-MIT License. https://github.com/seoprocheck/content-decay
+MIT License. https://github.com/neovalabs/content-decay
 """
 from __future__ import annotations
 
@@ -148,19 +145,17 @@ def analyze(rows: list[dict], min_clicks: float) -> list[dict]:
             severity = "early"
         # Diagnosis drives the enrich move
         if i_pct > -10 and c_pct < -25:
-            diagnosis = "impressions held, clicks fell → snippet/SERP problem"
-            action = ("Rewrite title & meta description against the queries you still rank for; "
-                      "add/refresh structured data so the snippet competes again.")
+            diagnosis = "impressions held, clicks fell: look at the snippet and the SERP"
+            action = ("Rewrite the title and meta description for the queries the page "
+                      "still ranks for, and check its structured data.")
         elif i_pct <= -40:
-            diagnosis = "impressions collapsed → relevance/freshness loss"
-            action = ("Substantially update the content: new data, new sections covering "
-                      "adjacent questions, updated year references; add internal links from "
-                      "your strongest related pages.")
+            diagnosis = "impressions fell sharply: the page ranks lower or for fewer queries"
+            action = ("Update the content with new data and sections on related "
+                      "questions, and add internal links from your strongest related pages.")
         else:
-            diagnosis = "gradual slide → content being out-competed"
-            action = ("Enrich beyond competitors: add original data/tables/examples/FAQ, "
-                      "expand depth, refresh dates, strengthen internal linking. "
-                      "Do NOT prune or noindex — this page already earned equity.")
+            diagnosis = "clicks and impressions are both slipping"
+            action = ("Add original data, examples or tables, update what is out of "
+                      "date, and add internal links. Keep the page indexed.")
         decayed.append({
             "page": r["key"],
             "clicks": f"{r['clicks_before']:.0f}→{r['clicks_now']:.0f}",
@@ -190,7 +185,7 @@ def print_report(decayed: list[dict], total_rows: int, top: int) -> None:
     print(f"\n{C.BLD}Content Decay Report{C.RST}  {C.DIM}{total_rows} pages analyzed{C.RST}")
     print("=" * 74)
     if not decayed:
-        print(f"  {C.GRN}✓ no decaying pages above the threshold — traffic is holding{C.RST}\n")
+        print(f"  {C.GRN}✓ no pages above the decay threshold{C.RST}\n")
         return
     sev_c = {"severe": C.RED, "moderate": C.YEL, "early": C.DIM}
     for d in decayed[:top]:
@@ -204,13 +199,13 @@ def print_report(decayed: list[dict], total_rows: int, top: int) -> None:
     lost = sum(d["lost_clicks"] for d in decayed)
     print("\n" + "-" * 74)
     print(f"  {len(decayed)} decaying page(s) · ≈{lost:.0f} clicks lost vs previous period")
-    print(f"  {C.BLD}Remedy: enrich, don't prune.{C.RST} Every one of these pages already ranks — "
-          f"add substance, don't delete equity.\n")
+    print(f"  {C.BLD}Update these pages before you consider removing any.{C.RST} "
+          f"They still get search traffic.\n")
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="content-decay",
-                                description="Find decaying pages in GSC exports and get enrich-first fixes.")
+                                description="Find pages losing clicks in Search Console exports and suggest updates.")
     p.add_argument("compare_csv", nargs="?", help="GSC compare export (Pages or Queries tab)")
     p.add_argument("--current", help="single-period export for the recent window")
     p.add_argument("--previous", help="single-period export for the earlier window")

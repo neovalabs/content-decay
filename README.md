@@ -1,7 +1,7 @@
 <h1 align="center">content-decay</h1>
 
 <p align="center">
-  <strong>Find the pages bleeding search traffic — and fix them by enriching, not pruning.</strong>
+  <strong>Find pages that are losing Google clicks, from a Search Console export.</strong>
 </p>
 
 <p align="center">
@@ -12,57 +12,70 @@
 
 ---
 
-Content decay is silent: pages that earned rankings slowly lose clicks, then impressions, then everything. Most tools respond with "pruning" — delete or noindex the losers. That's backwards: **deleting content you already earned equity with teaches Google your site is shrinking.** Decay is a signal to invest.
+It reads a Search Console compare export, lists every page whose clicks fell more than 10%, sorts them by clicks lost, and suggests what to update on each. The suggestions are about improving pages, not deleting or noindexing them.
 
-`content-decay` reads a Google Search Console export, flags every decaying page, ranks them by lost traffic, **diagnoses the decay pattern**, and prescribes the matching enrich move.
+No API keys. You need Python and the CSV.
 
-No API keys. No dependencies — just Python and a CSV you already know how to export.
+## Input
 
-## Get the input (30 seconds in GSC)
+1. Search Console, **Performance**
+2. Date filter, **Compare**, for example *last 3 months vs previous period*
+3. **Export**, **CSV**, then use the `Pages.csv` file from the download
 
-1. Search Console → **Performance**
-2. Date filter → **Compare** → e.g. *Last 3 months vs Previous period*
-3. **Pages** tab → **Export → CSV**
+The column names need to say "Last" or "Current" and "Previous" or "Prior". A custom date comparison with dates as column names won't be read.
 
 ## Usage
 
 ```bash
 python3 content_decay.py gsc-compare-pages.csv
 python3 content_decay.py gsc-compare-pages.csv --min-clicks 10 --top 30
-python3 content_decay.py gsc-compare-pages.csv --json          # for dashboards/CI
+python3 content_decay.py gsc-compare-pages.csv --json          # JSON output
 python3 content_decay.py --current now.csv --previous before.csv   # two single exports
 ```
 
-Try it instantly with the bundled fixture:
+| Flag | Default | What it does |
+|---|---|---|
+| `--min-clicks` | 5 | Skips pages with fewer clicks than this in the previous period |
+| `--top` | 15 | Pages shown in the text report |
+| `--json` | off | JSON output |
+| `--current`, `--previous` | | Two single-period exports instead of a compare export |
+| `--version` | | Prints the version |
+
+The exit code is 1 when any page has decayed.
+
+To try it on the bundled sample:
 
 ```bash
 python3 content_decay.py fixtures/sample-compare-pages.csv
 ```
 
+One of the pages in that report:
+
 ```
   [SEVERE  ] https://example.com/best-olive-oil/
     clicks 450→120 (-73.3%) · impressions -6.2% · lost ≈330 clicks · score 53.2
-    impressions held, clicks fell → snippet/SERP problem
-    → Rewrite title & meta description against the queries you still rank for;
-      add/refresh structured data so the snippet competes again.
+    impressions held, clicks fell: look at the snippet and the SERP
+    → Rewrite the title and meta description for the queries the page still ranks for, and check its structured data.
 ```
 
-## The diagnosis matters
+## Severity and diagnosis
 
-Same symptom, different diseases — the fix depends on **which** numbers fell:
+Severity is **severe** at 60% or more of clicks lost, **moderate** at 30% or more, and **early** above 10%.
 
-| Pattern | Diagnosis | Enrich move |
+| Pattern | Diagnosis | Suggestion |
 |---|---|---|
-| Impressions held, clicks fell | Snippet/SERP problem — you still rank, people stopped clicking | Rewrite title/meta, refresh structured data |
-| Impressions collapsed | Relevance or freshness loss | Substantial content update: new data, new sections, internal links |
-| Gradual slide in both | Out-competed | Add original data, tables, examples, FAQs — go deeper than the SERP |
+| Impressions down less than 10%, clicks down more than 25% | Look at the snippet and the SERP | Rewrite the title and meta description, check structured data |
+| Impressions down 40% or more | The page ranks lower or for fewer queries | Update the content with new data and sections, add internal links |
+| Anything else | Clicks and impressions are both slipping | Add original data, examples or tables, update old parts, add internal links |
 
-Works on the **Queries** tab export too (decaying queries instead of pages).
+It also works on the **Queries** export.
 
-## Why enrich-first
+## Limits
 
-Pages with history carry links, engagement signals, and indexed equity. Pruning trades all of that for nothing. The only decayed page worth removing is one you genuinely can't make useful — and that's rarer than the pruning industry wants you to believe.
+- The diagnosis uses clicks and impressions only. It doesn't read position, and it doesn't check seasonality, AI Overviews or other SERP changes, any of which can cause the same pattern.
+- The Search Console interface exports up to 1,000 rows. With two single exports, a page missing from one is counted as zero there.
+- Changing a page's date without updating the content won't fix anything.
 
 ## License
 
-MIT © [SEO Pro Check](https://seoprocheck.com) · built by [@seoprocheck](https://github.com/seoprocheck).
+MIT license. Made by [Neova Labs](https://neovalabs.net), first published by [SEO ProCheck](https://seoprocheck.com).
